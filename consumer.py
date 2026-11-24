@@ -1,75 +1,47 @@
-import sqlite3
+import json
 import time
 
-DB_PATH = "queue.db"
-CHECK_INTERVAL = 5  # sekundy
+import pika.exceptions
+
+from common import QUEUE_NAME, declare_queue, get_connection
+
 JOB_DURATION = 30  # sekundy
+RECONNECT_DELAY = 5  # sekundy
 
 
-def claim_job():
-    with sqlite3.connect(DB_PATH, timeout=10.0) as conn:
-        cursor = conn.cursor()
-        cursor.execute("BEGIN IMMEDIATE")
-
-        cursor.execute("""
-            SELECT id, task FROM jobs 
-            WHERE status = 'pending' 
-            LIMIT 1
-        """)
-        row = cursor.fetchone()
-
-        if not row:
-            conn.commit()
-            return None
-
-        job_id, task_name = row
-
-        cursor.execute("""
-            UPDATE jobs 
-            SET status = 'in_progress' 
-            WHERE id = ?
-        """, (job_id,))
-
-        conn.commit()
-        return job_id, task_name
-
-
-def mark_job_done(job_id):
-    with sqlite3.connect(DB_PATH, timeout=10.0) as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            UPDATE jobs 
-            SET status = 'done' 
-            WHERE id = ?
-        """, (job_id,))
-        conn.commit()
-
-
-def process_job():
+def on_message(channel, method, properties, body):
     try:
-        job = claim_job()
-    except sqlite3.OperationalError:
-        return False
+        job = json.loads(body)
+        job_id, task_name = job["id"], job["task"]
+    except (ValueError, KeyError):
+        print(f"[CONSUMER] Nieprawidłowa wiadomość, odrzucam: {body!r}")
+        channel.basic_nack(method.delivery_tag, requeue=False)
+        return
 
-    if not job:
-        return False
-
-    job_id, task_name = job
     print(f"[CONSUMER] Pobrano pracę ID: {job_id} ({task_name}). Wykonywanie ({JOB_DURATION}s)...")
 
-    time.sleep(JOB_DURATION)
+    channel.connection.sleep(JOB_DURATION)
+    channel.basic_ack(method.delivery_tag)
 
-    mark_job_done(job_id)
     print(f"[CONSUMER] Zakończono pracę ID: {job_id} -> STATUS: done")
-    return True
 
 
 def run_consumer():
     print("[CONSUMER] Konsument uruchomiony. Oczekiwanie na zadania...")
     while True:
-        has_processed = process_job()
-        if not has_processed:
-            time.sleep(CHECK_INTERVAL)
+        try:
+            connection = get_connection()
+            channel = connection.channel()
+            declare_queue(channel)
+            channel.basic_qos(prefetch_count=1)
+            channel.basic_consume(queue=QUEUE_NAME, on_message_callback=on_message)
+            channel.start_consuming()
+        except pika.exceptions.AMQPConnectionError as e:
+            print(f"[CONSUMER] Utracono połączenie ({e}). Ponawiam za {RECONNECT_DELAY}s...")
+            time.sleep(RECONNECT_DELAY)
+        except KeyboardInterrupt:
+            print("[CONSUMER] Zatrzymano.")
+            break
 
 
 if __name__ == "__main__":

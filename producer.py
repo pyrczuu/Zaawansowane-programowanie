@@ -1,36 +1,37 @@
-import sqlite3
+import json
 import sys
 import uuid
 
-DB_PATH = "queue.db"
+import pika
 
-
-def init_db():
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS jobs (
-                id TEXT PRIMARY KEY,
-                task TEXT NOT NULL,
-                status TEXT NOT NULL
-            )
-        """)
-        conn.commit()
+from common import QUEUE_NAME, declare_queue, get_connection
 
 
 def add_jobs(count=1, task_description="Rozmowa telefoniczna"):
-    init_db()
-    with sqlite3.connect(DB_PATH) as conn:
-        cursor = conn.cursor()
+    connection = get_connection()
+    try:
+        channel = connection.channel()
+        declare_queue(channel)
+        channel.confirm_delivery()  # potwierdzenie, że broker przyjął wiadomość
+
         for i in range(count):
             job_id = str(uuid.uuid4())[:8]
             desc = f"{task_description} #{i + 1}" if count > 1 else task_description
-            cursor.execute(
-                "INSERT INTO jobs (id, task, status) VALUES (?, ?, ?)",
-                (job_id, desc, "pending")
+            body = json.dumps({"id": job_id, "task": desc})
+
+            channel.basic_publish(
+                exchange="",
+                routing_key=QUEUE_NAME,
+                body=body,
+                properties=pika.BasicProperties(
+                    delivery_mode=pika.DeliveryMode.Persistent,  # zapis na dysk
+                    content_type="application/json",
+                ),
+                mandatory=True,
             )
-        conn.commit()
-    print(f"[PRODUCER] Dodano {count} zadań do bazy SQLite.")
+        print(f"[PRODUCER] Dodano {count} zadań do kolejki RabbitMQ.")
+    finally:
+        connection.close()
 
 
 if __name__ == "__main__":
