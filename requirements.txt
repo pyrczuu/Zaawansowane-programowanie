@@ -1,3 +1,4 @@
+sqlalchemy
 pydantic
 fastapi
 certifi==2026.10.23

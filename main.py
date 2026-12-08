@@ -1,18 +1,24 @@
 import json
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from load_db import init_db
+from setup_db import get_engine
+from tables import Movie, Link, Rating, Tag
 
-from models.Link import links_to_list
-from models.Movie import *
-from models.Rating import ratings_to_list
-from models.Tag import tags_to_list
 
-MOVIE_PATH = "./database/movies.csv"
-LINKS_PATH = "./database/links.csv"
-RATINGS_PATH = "./database/ratings.csv"
-TAGS_PATH = "./database/tags.csv"
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+  init_db()
+  yield
 
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
+
+def get_all(class_type):
+    with Session(get_engine()) as session:
+        return session.scalars(select(class_type)).all()
 
 @app.get("/")
 def read_root():
@@ -20,19 +26,19 @@ def read_root():
 
 @app.get("/movies")
 def read_movies():
-    return [ob.__dict__ for ob in movies_to_list(MOVIE_PATH)]
+    return [ob.__dict__ for ob in get_all(Movie)]
 
 @app.get("/links")
 def read_links():
-    return [ob.__dict__ for ob in links_to_list(LINKS_PATH)]
+    return [ob.__dict__ for ob in get_all(Link)]
 
 @app.get("/ratings")
 def read_ratings():
-    return [ob.__dict__ for ob in ratings_to_list(RATINGS_PATH)]
+    return [ob.__dict__ for ob in get_all(Rating)]
 
 @app.get("/tags")
 def read_tags():
-    return [ob.__dict__ for ob in tags_to_list(TAGS_PATH)]
+    return [ob.__dict__ for ob in get_all(Tag)]
 
 
 def main():
