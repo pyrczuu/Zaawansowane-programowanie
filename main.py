@@ -1,48 +1,51 @@
-import json
-from contextlib import asynccontextmanager
+import glob
+import os
+import uuid
 
-from fastapi import FastAPI
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-from load_db import init_db
-from setup_db import get_engine
-from tables import Movie, Link, Rating, Tag
+from fastapi import FastAPI, HTTPException
 
+from producer import send_to_queue
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-  init_db()
-  yield
+RESULTS_DIR = os.environ.get(
+    "RESULTS_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "results"),
+)
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI()
 
-def get_all(class_type):
-    with Session(get_engine()) as session:
-        return session.scalars(select(class_type)).all()
 
 @app.get("/")
 def read_root():
     return {"Hello": "World"}
 
-@app.get("/movies")
-def read_movies():
-    return [ob.__dict__ for ob in get_all(Movie)]
 
-@app.get("/links")
-def read_links():
-    return [ob.__dict__ for ob in get_all(Link)]
+@app.get("/analyze_img")
+def analyze_img(url: str = ""):
+    if not url:
+        raise HTTPException(status_code=400, detail="url is required")
 
-@app.get("/ratings")
-def read_ratings():
-    return [ob.__dict__ for ob in get_all(Rating)]
+    task_id = str(uuid.uuid4())
+    try:
+        send_to_queue(task_id, url)
+    except Exception as e:
+        print(f"Could not queue {task_id}: {e!r}")
+        raise HTTPException(status_code=503, detail="Could not queue the job")
 
-@app.get("/tags")
-def read_tags():
-    return [ob.__dict__ for ob in get_all(Tag)]
+    return {"id": task_id, "status": "queued"}
 
 
-def main():
-    pass
+@app.get("/check")
+def check_img(id: str):
+    try:
+        id = str(uuid.UUID(id))  # validates and normalizes the id
+    except ValueError:
+        raise HTTPException(status_code=400, detail="id must be a valid UUID")
 
-if __name__ == "__main__":
-    main()
+    # Files are named "<uuid>-<count>.<ext>"
+    for path in glob.glob(os.path.join(RESULTS_DIR, f"{id}-*")):
+        stem = os.path.splitext(os.path.basename(path))[0]   # "<uuid>-<count>"
+        count = stem.rsplit("-", 1)[1]
+        if count.isdigit():
+            return {"id": id, "status": "done", "people_count": int(count)}
+
+    return {"id": id, "status": "pending"}
