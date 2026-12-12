@@ -2,8 +2,12 @@ import csv
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
+from models.base import Base
+from models.link import Link
+from models.movie import Movie
+from models.rating import Rating
+from models.tag import Tag
 from setup_db import get_engine, DB_DIR
-from tables import Base, Link, Movie, Rating, Tag
 
 
 def load_file(name: str) -> list[list[str]]:

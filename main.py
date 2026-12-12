@@ -24,6 +24,10 @@ def get_all(class_type):
 def read_root():
     return {"Hello": "World"}
 
+@app.post("/movies")
+def post_movie(movie: Movie):
+    pass
+
 @app.get("/movies")
 def read_movies():
     return [ob.__dict__ for ob in get_all(Movie)]
