@@ -72,7 +72,7 @@ def test_create_movie_validation_errors(client, count_rows):
 
 
 def test_update_movie_changes_db(client, fetch):
-    r = client.patch("/movies/2", json={"title": "Jumanji: Renamed"})
+    r = client.put("/movies/2", json={"title": "Jumanji: Renamed", "genres": "Adventure|Children|Fantasy"})
     assert r.status_code == 200
     assert r.json()["title"] == "Jumanji: Renamed"
     assert r.json()["genres"] == "Adventure|Children|Fantasy"
@@ -83,7 +83,7 @@ def test_update_movie_changes_db(client, fetch):
 
 
 def test_update_movie_not_found(client):
-    r = client.patch("/movies/999", json={"title": "X"})
+    r = client.put("/movies/999", json={"title": "X", "genres": "Drama"})
     assert r.status_code == 404
 
 

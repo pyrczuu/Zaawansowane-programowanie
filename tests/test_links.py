@@ -16,7 +16,6 @@ def test_get_link_returns_existing_item(client):
 
 
 def test_get_link_not_found(client):
-    # film 3 istnieje, ale nie ma linku
     assert client.get("/links/3").status_code == 404
     assert client.get("/links/999").status_code == 404
 
@@ -52,7 +51,7 @@ def test_create_link_unknown_movie_returns_422(client, count_rows):
 
 
 def test_create_link_validation_errors(client):
-    for imdb in ["abc", "12-34", "", "١٢٣"]:  # litery, myślnik, pusty, cyfry arabskie
+    for imdb in ["abc", "12-34", "", "١٢٣"]:
         r = client.post(
             "/links/", json={"movie_id": 3, "imdb_id": imdb, "tmdb_id": "1"}
         )
@@ -60,18 +59,26 @@ def test_create_link_validation_errors(client):
 
 
 def test_update_link_changes_db(client, fetch):
-    r = client.patch("/links/1", json={"tmdb_id": "00999"})
-    assert r.status_code == 200
+    r = client.put("/links/1", json={"imdb_id": "0114709", "tmdb_id": "00999"})
+
+    assert r.status_code == 200, r.text
     assert r.json()["tmdb_id"] == "00999"
-    assert r.json()["imdb_id"] == "0114709"  # nietknięte
+    assert r.json()["imdb_id"] == "0114709"
 
     row = fetch(Link, 1)
     assert row.tmdb_id == "00999"
     assert row.imdb_id == "0114709"
 
 
+def test_update_link_put_requires_full_body(client, fetch):
+    r = client.put("/links/1", json={"tmdb_id": "00999"})
+
+    assert r.status_code == 422
+    assert fetch(Link, 1).tmdb_id == "862"  # unchanged
+
+
 def test_update_link_not_found(client):
-    assert client.patch("/links/999", json={"tmdb_id": "1"}).status_code == 404
+    assert client.put("/links/999", json={"imdb_id": "1", "tmdb_id": "1"}).status_code == 404
 
 
 def test_delete_link_removes_row(client, count_rows, fetch):

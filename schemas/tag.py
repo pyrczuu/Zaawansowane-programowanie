@@ -1,8 +1,14 @@
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Annotated
 
+from pydantic import BaseModel, Field, ConfigDict, StringConstraints
+
+TagText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+]
 
 class TagBase(BaseModel):
-    tag: str = Field(min_length=1)
+    tag: TagText
 
 
 class TagCreate(TagBase):

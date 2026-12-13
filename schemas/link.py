@@ -5,17 +5,17 @@ from pydantic import BaseModel, Field, ConfigDict
 DigitsStr = Annotated[str, Field(pattern=r"^[0-9]+$", max_length=10)]
 
 class LinkBase(BaseModel):
-    movie_id: int = Field(ge=1)
-    imdb_id: str = DigitsStr | None
-    tmdb_id: str = DigitsStr | None
+    imdb_id: DigitsStr | None = None
+    tmdb_id: DigitsStr | None = None
 
 
 class LinkCreate(LinkBase):
     movie_id: int = Field(ge=1)
 
 
-class LinkUpdate(LinkBase):
-    pass
+class LinkUpdate(BaseModel):
+    imdb_id: DigitsStr | None
+    tmdb_id: DigitsStr | None
 
 
 class LinkOut(LinkBase):

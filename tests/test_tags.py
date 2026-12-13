@@ -76,7 +76,7 @@ def test_create_tag_validation_errors(client, count_rows):
 
 
 def test_update_tag_changes_db(client, fetch):
-    r = client.patch("/tags/1", json={"tag": "animation"})
+    r = client.put("/tags/1", json={"tag": "animation"})
 
     assert r.status_code == 200
     assert r.json()["tag"] == "animation"
@@ -88,7 +88,7 @@ def test_update_tag_changes_db(client, fetch):
 
 
 def test_update_tag_not_found(client):
-    assert client.patch("/tags/999", json={"tag": "x"}).status_code == 404
+    assert client.put("/tags/999", json={"tag": "x"}).status_code == 404
 
 
 def test_delete_tag_removes_row(client, count_rows, fetch):

@@ -1,4 +1,4 @@
-from sqlalchemy import String
+from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.base import Base
@@ -6,7 +6,9 @@ from models.base import Base
 
 class Link(Base):
     __tablename__ = 'links'
-    movie_id: Mapped[int] = mapped_column(primary_key=True)
+    movie_id: Mapped[int] = mapped_column(
+        ForeignKey("movies.movie_id"), primary_key=True
+    )
     imdb_id: Mapped[str | None] = mapped_column(String)
     tmdb_id: Mapped[str | None] = mapped_column(String)
 

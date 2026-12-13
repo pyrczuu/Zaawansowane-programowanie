@@ -82,7 +82,7 @@ def test_create_rating_validation_errors(client, count_rows):
 
 
 def test_update_rating_changes_db_and_timestamp(client, fetch):
-    r = client.patch("/ratings/1/1", json={"rating": 2.5})
+    r = client.put("/ratings/1/1", json={"rating": 2.5})
 
     assert r.status_code == 200
     assert r.json()["rating"] == 2.5
@@ -94,11 +94,11 @@ def test_update_rating_changes_db_and_timestamp(client, fetch):
 
 
 def test_update_rating_not_found(client):
-    assert client.patch("/ratings/9/9", json={"rating": 3.0}).status_code == 404
+    assert client.put("/ratings/9/9", json={"rating": 3.0}).status_code == 404
 
 
 def test_update_rating_validation_error(client, fetch):
-    r = client.patch("/ratings/1/1", json={"rating": 9.0})
+    r = client.put("/ratings/1/1", json={"rating": 9.0})
     assert r.status_code == 422
     assert fetch(Rating, (1, 1)).rating == 4.0  # bez zmian
 
