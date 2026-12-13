@@ -6,8 +6,8 @@ DigitsStr = Annotated[str, Field(pattern=r"^[0-9]+$", max_length=10)]
 
 class LinkBase(BaseModel):
     movie_id: int = Field(ge=1)
-    imdb_id: str = DigitsStr
-    tmdb_id: str = DigitsStr
+    imdb_id: str = DigitsStr | None
+    tmdb_id: str = DigitsStr | None
 
 
 class LinkCreate(LinkBase):
