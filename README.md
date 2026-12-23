@@ -1,5 +1,5 @@
 # Zaawansowane-programowanie
-The following instructions are for Linux / MacOS users.
+The following instructions are for Linux / macOS users.
 
 ### How to run:
 - Navigate to project directory
